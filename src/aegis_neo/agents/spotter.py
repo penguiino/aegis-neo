@@ -5,11 +5,15 @@ from aegis_neo.agents.contracts import (
     TaskStatus,
 )
 from aegis_neo.models import Asteroid
-from aegis_neo.screening import screen_asteroid
+from aegis_neo.screening import ScreeningResult, screen_asteroid
 
 
 class SpotterAgent:
-    """Screens one asteroid and returns a structured task result."""
+    """Screens asteroids directly or executes a validated agent task."""
+
+    def screen(self, asteroid: Asteroid) -> ScreeningResult:
+        """Apply the deterministic screening rules to one asteroid."""
+        return screen_asteroid(asteroid)
 
     def __call__(self, task: TaskRequest) -> TaskResult:
         if task.assigned_to != AgentRole.SPOTTER:
@@ -37,7 +41,7 @@ class SpotterAgent:
                 "Asteroid ID in task does not match asteroid data."
             )
 
-        screening = screen_asteroid(asteroid)
+        screening = self.screen(asteroid)
 
         evidence = [
             (

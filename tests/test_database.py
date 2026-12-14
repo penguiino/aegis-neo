@@ -1,17 +1,22 @@
+import pytest
 import sqlite3
 
 from aegis_neo.database import (
     create_database,
+    create_investigation,
     get_all_asteroid_rows,
     get_asteroid,
     get_asteroid_rows,
     get_asteroids,
+    get_investigation,
     save_asteroid,
+    update_investigation_status,
 )
 from aegis_neo.database_models import (
     asteroid_from_database_row,
     asteroids_from_database_rows,
 )
+
 from aegis_neo.models import asteroid_from_nasa
 from tests.conftest import make_asteroid_data
 
@@ -74,4 +79,134 @@ def test_saving_same_approach_updates_existing_record(asteroid_data):
     rows = get_asteroids(connection)
     assert len(rows) == 1
     assert rows[0][3] == 300
+    connection.close()
+
+def test_create_investigation():
+    connection = make_connection()
+
+    created = create_investigation(
+        connection=connection,
+        investigation_id="investigation-001",
+        asteroid_id="3014117",
+        asteroid_name="1998 SL36",
+        screening_decision="ANALYZE",
+        screening_rule_id="potentially_hazardous",
+    )
+
+    assert created is True
+
+    connection.close()
+
+
+def test_prevent_duplicate_investigation_for_same_asteroid():
+    connection = make_connection()
+
+    first_created = create_investigation(
+        connection,
+        "investigation-001",
+        "3014117",
+        "1998 SL36",
+        "ANALYZE",
+        "potentially_hazardous",
+    )
+
+    second_created = create_investigation(
+        connection,
+        "investigation-002",
+        "3014117",
+        "1998 SL36",
+        "ANALYZE",
+        "potentially_hazardous",
+    )
+
+    assert first_created is True
+    assert second_created is False
+
+    connection.close()
+
+
+def test_get_investigation():
+    connection = make_connection()
+
+    create_investigation(
+        connection,
+        "investigation-001",
+        "3014117",
+        "1998 SL36",
+        "ANALYZE",
+        "potentially_hazardous",
+    )
+
+    investigation = get_investigation(connection, "3014117")
+
+    assert investigation is not None
+    assert investigation[0] == "investigation-001"
+    assert investigation[1] == "3014117"
+    assert investigation[2] == "1998 SL36"
+    assert investigation[3] == "discovered"
+    assert investigation[4] == "ANALYZE"
+    assert investigation[5] == "potentially_hazardous"
+
+    connection.close()
+
+
+def test_update_investigation_status():
+    connection = make_connection()
+
+    create_investigation(
+        connection,
+        "investigation-001",
+        "3014117",
+        "1998 SL36",
+        "ANALYZE",
+        "potentially_hazardous",
+    )
+
+    updated = update_investigation_status(
+        connection,
+        "investigation-001",
+        "in_progress",
+    )
+
+    investigation = get_investigation(connection, "3014117")
+
+    assert updated is True
+    assert investigation[3] == "in_progress"
+
+    connection.close()
+
+
+def test_reject_invalid_investigation_status():
+    connection = make_connection()
+
+    create_investigation(
+        connection,
+        "investigation-001",
+        "3014117",
+        "1998 SL36",
+        "ANALYZE",
+        "potentially_hazardous",
+    )
+
+    with pytest.raises(ValueError):
+        update_investigation_status(
+            connection,
+            "investigation-001",
+            "unknown_status",
+        )
+
+    connection.close()
+
+
+def test_update_nonexistent_investigation_returns_false():
+    connection = make_connection()
+
+    updated = update_investigation_status(
+        connection,
+        "nonexistent-investigation",
+        "completed",
+    )
+
+    assert updated is False
+
     connection.close()

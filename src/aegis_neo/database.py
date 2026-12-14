@@ -1,6 +1,7 @@
 import sqlite3
 
 from aegis_neo.models import Asteroid
+from datetime import datetime, timezone
 
 
 def create_database(connection: sqlite3.Connection) -> None:
@@ -26,6 +27,29 @@ def create_database(connection: sqlite3.Connection) -> None:
             relative_velocity_mph REAL NOT NULL,
             orbiting_body TEXT NOT NULL,
             UNIQUE (asteroid_id, approach_date)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS investigations (
+            investigation_id TEXT PRIMARY KEY,
+            asteroid_id TEXT NOT NULL UNIQUE,
+            asteroid_name TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (
+                status IN (
+                    'discovered',
+                    'in_progress',
+                    'completed',
+                    'failed'
+                )
+            ),
+            screening_decision TEXT NOT NULL CHECK (
+                screening_decision = 'ANALYZE'
+            ),
+            screening_rule_id TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
         )
         """
     )
@@ -218,3 +242,107 @@ def get_asteroid_rows(
         (asteroid_id,),
     )
     return cursor.fetchall()
+
+def create_investigation(
+    connection: sqlite3.Connection,
+    investigation_id: str,
+    asteroid_id: str,
+    asteroid_name: str,
+    screening_decision: str,
+    screening_rule_id: str,
+) -> bool:
+    """Create an investigation if one does not already exist.
+
+    Returns True if created, False if the asteroid already has
+    an investigation.
+    """
+    now = datetime.now(timezone.utc).isoformat()
+
+    cursor = connection.execute(
+        """
+        INSERT OR IGNORE INTO investigations (
+            investigation_id,
+            asteroid_id,
+            asteroid_name,
+            status,
+            screening_decision,
+            screening_rule_id,
+            created_at,
+            updated_at
+        )
+        VALUES (?, ?, ?, 'discovered', ?, ?, ?, ?)
+        """,
+        (
+            investigation_id,
+            asteroid_id,
+            asteroid_name,
+            screening_decision,
+            screening_rule_id,
+            now,
+            now,
+        ),
+    )
+
+    connection.commit()
+
+    return cursor.rowcount == 1
+
+
+def get_investigation(
+    connection: sqlite3.Connection,
+    asteroid_id: str,
+) -> tuple | None:
+    """Retrieve an investigation using its asteroid ID."""
+    cursor = connection.execute(
+        """
+        SELECT
+            investigation_id,
+            asteroid_id,
+            asteroid_name,
+            status,
+            screening_decision,
+            screening_rule_id,
+            created_at,
+            updated_at
+        FROM investigations
+        WHERE asteroid_id = ?
+        """,
+        (asteroid_id,),
+    )
+
+    return cursor.fetchone()
+
+
+def update_investigation_status(
+    connection: sqlite3.Connection,
+    investigation_id: str,
+    status: str,
+) -> bool:
+    """Update an investigation's lifecycle status.
+
+    Returns True if an investigation was updated.
+    """
+    allowed_statuses = {
+        "discovered",
+        "in_progress",
+        "completed",
+        "failed",
+    }
+
+    if status not in allowed_statuses:
+        raise ValueError(f"Invalid investigation status: {status}")
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    cursor = connection.execute(
+        """
+        UPDATE investigations
+        SET status = ?, updated_at = ?
+        WHERE investigation_id = ?
+        """,
+        (status, now, investigation_id),
+    )
+
+    connection.commit()
+
+    return cursor.rowcount == 1

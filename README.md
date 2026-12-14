@@ -1,84 +1,60 @@
 # Aegis NEO
 
-Aegis NEO is a learning and portfolio project for screening Near-Earth Objects (NEOs). It retrieves asteroid data from NASA's NEO API, validates it with Pydantic, stores close-approach records in SQLite, applies deterministic screening rules, estimates physical quantities, and checks the internal consistency of each assessment.
+### Near-Earth Object Threat Assessment Swarm
 
-> **Scientific limitation:** the current kinetic-energy estimate uses an assumed density range and NASA's close-approach relative velocity. It is a screening estimate, not a prediction of impact probability, trajectory, or actual impact energy.
+**An open-source multi-agent system for discovering, investigating, and assessing Near-Earth Objects through scientific computing and collaborative AI agents.**
 
-## Current workflow
+Aegis NEO aims to transform publicly available astronomical data into structured, evidence-based asteroid assessments.
 
-1. Fetch a NASA NEO feed.
-2. Validate incoming asteroid data.
-3. Store one row per asteroid and close-approach date in SQLite.
-4. Reconstruct asteroids with all stored close approaches.
-5. Apply deterministic screening:
-   - `ANALYZE` if NASA flags an asteroid as potentially hazardous or as a Sentry object.
-   - `ARCHIVE` otherwise.
-6. For `ANALYZE` candidates, calculate diameter-derived volume, assumed-density mass, and estimated kinetic energy.
-7. Run structural, dependency, and calculation checks.
+By combining deterministic scientific analysis with specialized AI agents, the project is designed to identify objects warranting further investigation, verify scientific findings, research relevant literature, and generate technical assessment reports.
 
-## Requirements
+## What is Aegis NEO?
 
-- Python version specified in `.python-version` (currently Python 3.13)
-- [uv](https://docs.astral.sh/uv/)
-- A NASA API key for live feed fetching. Automated tests do not require an API key or network access.
+Monitoring Near-Earth Objects involves more than collecting astronomical observations. Meaningful assessment requires processing data, evaluating physical characteristics, examining orbital information, validating calculations, and consulting scientific research.
 
-## Setup
+Aegis NEO approaches this challenge through a coordinated team of specialized agents, each responsible for a distinct part of the investigation process.
 
-From the repository root, refresh the lockfile after receiving this cleanup (the development test dependency was added):
+## The Agent Swarm
 
-```powershell
-uv lock
-uv sync
-```
+| Agent | Responsibility |
+|---|---|
+| **Spotter** | Discovers and screens Near-Earth Objects to identify candidates for investigation. |
+| **Physicist** | Performs scientific analysis and physical calculations. |
+| **Checker** | Independently verifies calculations, assumptions, and findings. |
+| **Researcher** | Investigates relevant scientific literature and research publications. |
+| **Orchestrator** | Coordinates agents and manages investigation workflows. |
 
-The scripts read environment variables directly; they do **not** automatically load `.env`. For a PowerShell session, set the key like this:
+## Scientific Approach
 
-```powershell
-$env:NASA_API_KEY = "your-nasa-api-key"
-```
+Scientific reliability is a fundamental design principle.
 
-`.env.example` documents the variable name if you want to manage secrets in a local `.env` file using your own environment tooling. Never commit the real key.
+Aegis NEO aims to distinguish between preliminary screening alerts and scientifically established impact risks.
 
-Do not commit `.env` or share a ZIP containing real API keys.
+- Deterministic calculations for reproducible scientific results.
+- Explicit assumptions and traceable evidence.
+- Independent verification of critical findings.
+- Public astronomical data from authoritative sources.
+- Clear distinction between estimated physical properties and established orbital-risk information.
 
-## Run automated tests
+A close approach does not imply an impact, and screening results are not presented as impact probabilities.
 
-```powershell
-uv run pytest
-```
+## Technology
 
-The automated tests use sample data and in-memory SQLite databases. They should not modify your local `aegis.db` or call NASA.
+Built primarily with Python and open-source scientific tools.
 
-## Manual NASA fetch
+- **Python** — Core application and agent infrastructure.
+- **Pydantic** — Data validation and structured contracts.
+- **SQLite** — Persistent data storage.
+- **Astropy & SciPy** — Scientific computation.
+- **pytest** — Automated testing.
+- **NASA/JPL APIs** — Astronomical data sources.
 
-Fetch today's feed and print a sample:
+The project prioritizes free public data and open-source technologies.
 
-```powershell
-uv run python scripts/fetch_nasa_feed.py
-```
+## Project Status
 
-Fetch today's feed and save it to `aegis.db` in the repository root:
+<badge color="success">Active development</badge>
 
-```powershell
-uv run python scripts/ingest_nasa_feed.py
-```
+Aegis NEO is under active development. Its foundational data pipeline, scientific calculations, assessment functionality, agent contracts, Spotter, orchestration infrastructure, and persistent investigation registry are implemented.
 
-These commands require `NASA_API_KEY` and an internet connection. NASA API rate limits may apply.
-
-## Project layout
-
-- `src/aegis_neo/`: reusable application code.
-- `tests/`: automated tests.
-- `scripts/`: manual network/database operations.
-- `aegis.db`: local runtime database, intentionally not committed.
-
-## Current screening assumptions
-
-- NASA's potentially-hazardous and Sentry flags determine whether an object is analyzed; they are not an impact prediction.
-- Density is an explicit assumption supplied to the workflow.
-- The workflow currently assesses the earliest close approach stored for an asteroid.
-- Distance divided by relative velocity is only a rough ratio; it is not a predicted travel time to Earth or an impact timeline.
-
-## Next planned milestone
-
-Stabilize and test the existing workflow before introducing Jev for bounded decisions. LangGraph, local LLM reasoning, and multi-agent orchestration are intentionally out of scope for this cleanup.
+The multi-agent investigation workflow is being developed incrementally.
