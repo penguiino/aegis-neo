@@ -77,3 +77,36 @@ def test_state_rejects_unknown_task_result():
 
     with pytest.raises(ValueError):
         state.complete_task(result)
+
+
+def test_state_rejects_unknown_task_dependency():
+    state = InvestigationState(asteroid_id="3014117")
+    task = TaskRequest(
+        investigation_id=state.investigation_id,
+        assigned_to=AgentRole.CHECKER,
+        objective="Verify assessment",
+        depends_on_task_ids=["missing-task"],
+    )
+
+    with pytest.raises(ValueError, match="already registered"):
+        state.add_task(task)
+
+
+def test_state_rejects_duplicate_task_dependencies():
+    state = InvestigationState(asteroid_id="3014117")
+    upstream = TaskRequest(
+        investigation_id=state.investigation_id,
+        assigned_to=AgentRole.PHYSICIST,
+        objective="Build assessment",
+    )
+    state.add_task(upstream)
+
+    dependent = TaskRequest(
+        investigation_id=state.investigation_id,
+        assigned_to=AgentRole.CHECKER,
+        objective="Verify assessment",
+        depends_on_task_ids=[upstream.task_id, upstream.task_id],
+    )
+
+    with pytest.raises(ValueError, match="must be unique"):
+        state.add_task(dependent)

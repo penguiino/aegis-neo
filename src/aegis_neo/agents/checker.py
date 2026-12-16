@@ -39,14 +39,23 @@ class CheckerAgent:
             raise ValueError(f"Asteroid {asteroid.id} has no close-approach data to verify.")
         approach = min(asteroid.close_approach_data, key=lambda item: item.close_approach_date)
 
-        assessment = task.input_data.get("assessment")
+        physicist_data = self._resolve_physicist_output(task)
+        assessment = physicist_data.get("assessment")
         if not isinstance(assessment, dict):
-            raise ValueError("Checker task must include the serialized assessment under input_data['assessment'].")
-        if task.input_data.get("asteroid_id") != task.asteroid_id:
-            raise ValueError("Physicist assessment asteroid ID is missing or does not match the task asteroid ID.")
-        submitted_approach = task.input_data.get("approach")
+            raise ValueError(
+                "Checker task must include the serialized assessment from "
+                "a completed Physicist task."
+            )
+        if physicist_data.get("asteroid_id") != task.asteroid_id:
+            raise ValueError(
+                "Physicist assessment asteroid ID is missing or does not "
+                "match the task asteroid ID."
+            )
+        submitted_approach = physicist_data.get("approach")
         if not isinstance(submitted_approach, dict):
-            raise ValueError("Checker task must include the Physicist approach metadata under input_data['approach'].")
+            raise ValueError(
+                "Checker task must include the Physicist approach metadata."
+            )
 
         checks = check_assessment(assessment)
         checks.extend(self._check_observations(
@@ -71,6 +80,47 @@ class CheckerAgent:
             },
             evidence=[check.message for check in checks],
         )
+
+
+    @staticmethod
+    def _resolve_physicist_output(task: TaskRequest) -> dict[str, Any]:
+        """Read the Physicist output injected by the Orchestrator.
+
+        Direct input_data remains supported for focused unit tests and
+        standalone Checker use. In an orchestrated workflow, the output must
+        come from exactly one declared, successfully completed Physicist task.
+        """
+        dependency_results = task.input_data.get("dependency_results")
+        if dependency_results is None:
+            return task.input_data
+
+        if not isinstance(dependency_results, dict):
+            raise ValueError("Dependency results must be a task-ID mapping.")
+
+        if set(dependency_results) != set(task.depends_on_task_ids):
+            raise ValueError(
+                "Resolved dependency results do not match the declared task dependencies."
+            )
+
+        if len(dependency_results) != 1:
+            raise ValueError(
+                "Checker requires exactly one Physicist task dependency."
+            )
+
+        result = next(iter(dependency_results.values()))
+        if not isinstance(result, dict):
+            raise ValueError("Physicist dependency result is malformed.")
+        if result.get("agent") != AgentRole.PHYSICIST.value:
+            raise ValueError("Checker dependency must be a Physicist result.")
+        if result.get("status") != TaskStatus.COMPLETED.value:
+            raise ValueError("Checker dependency must have completed successfully.")
+        if result.get("investigation_id") != task.investigation_id:
+            raise ValueError("Physicist dependency belongs to another investigation.")
+
+        output_data = result.get("output_data")
+        if not isinstance(output_data, dict):
+            raise ValueError("Physicist dependency has no valid output data.")
+        return output_data
 
     @staticmethod
     def _check_observations(

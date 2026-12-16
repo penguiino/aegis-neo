@@ -39,6 +39,28 @@ class InvestigationState(BaseModel):
         if task.investigation_id != self.investigation_id:
             raise ValueError("Task belongs to another investigation.")
 
+        known_task_ids = {
+            item.task_id for item in self.pending_tasks
+        } | {
+            item.task_id for item in self.completed_tasks
+        }
+
+        if task.task_id in known_task_ids:
+            raise ValueError("Task ID already exists in this investigation.")
+
+        if len(task.depends_on_task_ids) != len(set(task.depends_on_task_ids)):
+            raise ValueError("Task dependencies must be unique.")
+
+        if task.task_id in task.depends_on_task_ids:
+            raise ValueError("A task cannot depend on itself.")
+
+        unknown_dependencies = set(task.depends_on_task_ids) - known_task_ids
+        if unknown_dependencies:
+            raise ValueError(
+                "Task dependencies must reference tasks already registered "
+                f"in this investigation: {sorted(unknown_dependencies)}"
+            )
+
         self.pending_tasks.append(task)
         self.updated_at = datetime.now(timezone.utc)
 

@@ -167,3 +167,69 @@ def test_orchestrator_rejects_non_terminal_result():
 
     assert result.status == TaskStatus.FAILED
     assert "non-terminal" in result.error
+
+
+def test_orchestrator_injects_completed_dependency_result():
+    state = InvestigationState(asteroid_id="3014117")
+    physics_task = make_task(state, AgentRole.PHYSICIST)
+    checker_task = TaskRequest(
+        investigation_id=state.investigation_id,
+        assigned_to=AgentRole.CHECKER,
+        objective="Verify assessment",
+        depends_on_task_ids=[physics_task.task_id],
+    )
+    state.add_task(checker_task)
+
+    received = {}
+
+    def checker_handler(task):
+        received.update(task.input_data["dependency_results"])
+        return successful_handler(task)
+
+    orchestrator = Orchestrator(state)
+    orchestrator.register_agent(AgentRole.PHYSICIST, successful_handler)
+    orchestrator.register_agent(AgentRole.CHECKER, checker_handler)
+
+    results = orchestrator.run_all()
+
+    assert [result.task_id for result in results] == [
+        physics_task.task_id,
+        checker_task.task_id,
+    ]
+    assert list(received) == [physics_task.task_id]
+    assert received[physics_task.task_id]["agent"] == "physicist"
+    assert received[physics_task.task_id]["status"] == "completed"
+
+
+def test_orchestrator_blocks_task_when_dependency_fails():
+    state = InvestigationState(asteroid_id="3014117")
+    physics_task = make_task(state, AgentRole.PHYSICIST)
+    checker_task = TaskRequest(
+        investigation_id=state.investigation_id,
+        assigned_to=AgentRole.CHECKER,
+        objective="Verify assessment",
+        depends_on_task_ids=[physics_task.task_id],
+    )
+    state.add_task(checker_task)
+
+    checker_called = False
+
+    def failing_physicist(task):
+        raise RuntimeError("Physics calculation failed")
+
+    def checker_handler(task):
+        nonlocal checker_called
+        checker_called = True
+        return successful_handler(task)
+
+    orchestrator = Orchestrator(state)
+    orchestrator.register_agent(AgentRole.PHYSICIST, failing_physicist)
+    orchestrator.register_agent(AgentRole.CHECKER, checker_handler)
+
+    results = orchestrator.run_all()
+
+    assert results[0].status == TaskStatus.FAILED
+    assert results[1].status == TaskStatus.FAILED
+    assert "blocked because dependency" in results[1].error
+    assert checker_called is False
+    assert state.pending_tasks == []

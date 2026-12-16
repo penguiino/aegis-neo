@@ -30,6 +30,7 @@ class TaskRequest(BaseModel):
     objective: str
     asteroid_id: str | None = None
     input_data: dict[str, Any] = Field(default_factory=dict)
+    depends_on_task_ids: list[str] = Field(default_factory=list)
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
     )
